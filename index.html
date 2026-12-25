@@ -88,7 +88,7 @@
         <div id="messages" class="messages" aria-live="polite" aria-label="消息列表">
           <div class="empty-state" id="emptyState">
             <div class="big-icon">⌁</div>
-            <p>连接后，在下方输入消息。<br>普通消息会进入电脑端绑定的 DSH 会话；一轮结束后会自动回传回复与本轮总结。</p>
+            <p>连接后，在下方输入消息，或点「图片」发送照片/截图。<br>普通消息会进入电脑端绑定的 DSH 会话；一轮结束后会自动回传回复与本轮总结，电脑端也可以把图片发到这里。</p>
             <p class="micro">快捷命令：<code>/status</code>、<code>/help</code>、<code>/compact</code></p>
           </div>
         </div>
@@ -98,7 +98,9 @@
           <button type="button" data-cmd="/compact">/compact</button>
         </div>
         <form id="composer" class="composer" autocomplete="off">
-          <input id="messageInput" type="text" enterkeyhint="send" placeholder="发消息，或输入 /compact、/status…" autocomplete="off" spellcheck="false" maxlength="4000" aria-label="消息内容">
+          <button type="button" class="ghost attach" id="imageBtn" aria-label="发送图片" title="发送图片（PNG/JPEG/WebP/GIF，≤4 MB）">图片</button>
+          <input id="imageInput" type="file" accept="image/png,image/jpeg,image/gif,image/webp" hidden>
+          <input id="messageInput" type="text" enterkeyhint="send" placeholder="发消息、发图片，或输入 /compact、/status…" autocomplete="off" spellcheck="false" maxlength="4000" aria-label="消息内容">
           <button type="submit" class="primary send" id="sendBtn">发送</button>
         </form>
         <div class="chat-foot">

@@ -1,4 +1,4 @@
-const CACHE = 'dsh-mqtt-web-v2';
+const CACHE = 'dsh-mqtt-web-v3';
 const ASSETS = ['./', './index.html', './style.css', './app.js', './protocol.js', './mqtt.min.js', './icon.svg', './manifest.webmanifest'];
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(ASSETS)).then(() => self.skipWaiting()));

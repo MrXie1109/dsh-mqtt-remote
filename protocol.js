@@ -3,10 +3,31 @@
 export const PROTOCOL_VERSION = 1;
 export const ITERATIONS = 600000;
 export const MAX_TS_SKEW_MS = 15 * 60 * 1000;
+export const IMAGE_MIME_TYPES = Object.freeze(['image/png', 'image/jpeg', 'image/gif', 'image/webp']);
+export const MAX_IMAGE_BYTES = 4 * 1024 * 1024;
+export const IMAGE_CHUNK_BYTES = 12 * 1024;
+export const MAX_IMAGE_CHUNKS = Math.ceil(MAX_IMAGE_BYTES / IMAGE_CHUNK_BYTES);
+export const MAX_IMAGE_CHUNK_BASE64 = Math.ceil(IMAGE_CHUNK_BYTES / 3) * 4;
+export const MAX_IMAGE_NAME = 120;
+export const MAX_IMAGE_CAPTION = 1000;
+export const IMAGE_TRANSFER_ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
 export const SUMMARY_REASONS = new Set(['completed', 'aborted', 'error', 'blocked', 'max-tokens', 'interrupted', 'forked', 'unknown']);
 export const ACCOUNT_RE = /^[A-Za-z0-9][A-Za-z0-9_.-]{2,63}$/;
 const enc = new TextEncoder();
 const dec = new TextDecoder();
+
+/** Detect an allowed raster image type from its bytes (never from a filename). */
+export function detectImageMime(bytes) {
+  const b = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+  if (b.length >= 8 && b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47
+    && b[4] === 0x0d && b[5] === 0x0a && b[6] === 0x1a && b[7] === 0x0a) return 'image/png';
+  if (b.length >= 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return 'image/jpeg';
+  if (b.length >= 6 && b[0] === 0x47 && b[1] === 0x49 && b[2] === 0x46 && b[3] === 0x38
+    && (b[4] === 0x37 || b[4] === 0x39) && b[5] === 0x61) return 'image/gif';
+  if (b.length >= 12 && b[0] === 0x52 && b[1] === 0x49 && b[2] === 0x46 && b[3] === 0x46
+    && b[8] === 0x57 && b[9] === 0x45 && b[10] === 0x42 && b[11] === 0x50) return 'image/webp';
+  return null;
+}
 
 export function validateAccount(account) {
   return typeof account === 'string' && ACCOUNT_RE.test(account)
@@ -112,11 +133,33 @@ export async function decryptFrame(material, direction, raw) {
 const nonEmpty = (v, max) => typeof v === 'string' && v.length >= 1 && v.length <= max;
 const optStr = (v, max) => v === undefined || (typeof v === 'string' && v.length <= max);
 const isInt = v => typeof v === 'number' && Number.isSafeInteger(v);
+function validateImageMetaShape(msg) {
+  if (typeof msg.transferId !== 'string' || !IMAGE_TRANSFER_ID_RE.test(msg.transferId)) return 'image-shape';
+  if (!IMAGE_MIME_TYPES.includes(msg.mime)) return 'image-shape';
+  if (!isInt(msg.bytes) || msg.bytes < 1 || msg.bytes > MAX_IMAGE_BYTES) return 'image-shape';
+  if (!isInt(msg.chunkBytes) || msg.chunkBytes < 1 || msg.chunkBytes > IMAGE_CHUNK_BYTES) return 'image-shape';
+  if (!isInt(msg.chunks) || msg.chunks < 1 || msg.chunks > MAX_IMAGE_CHUNKS) return 'image-shape';
+  if (msg.chunks !== Math.ceil(msg.bytes / msg.chunkBytes)) return 'image-shape';
+  if (typeof msg.sha256 !== 'string' || !/^[0-9a-f]{64}$/.test(msg.sha256)) return 'image-shape';
+  if (!optStr(msg.name, MAX_IMAGE_NAME)) return 'image-shape';
+  if (!optStr(msg.caption, MAX_IMAGE_CAPTION)) return 'image-shape';
+  if (!optStr(msg.replyTo, 128)) return 'image-shape';
+  return null;
+}
+function validateImageChunkShape(msg) {
+  if (typeof msg.transferId !== 'string' || !IMAGE_TRANSFER_ID_RE.test(msg.transferId)) return 'image_chunk-shape';
+  if (!isInt(msg.index) || msg.index < 0 || msg.index >= MAX_IMAGE_CHUNKS) return 'image_chunk-shape';
+  if (!nonEmpty(msg.data, MAX_IMAGE_CHUNK_BASE64)) return 'image_chunk-shape';
+  if (!/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(msg.data)) return 'image_chunk-shape';
+  return null;
+}
 export function validateTypeShape(msg, direction) {
   if (direction === 'up') {
     if (msg.type === 'hello') return typeof msg.nonce === 'string' && /^[0-9a-f]{32}$/.test(msg.nonce) ? null : 'hello-shape';
     if (msg.type === 'message') return nonEmpty(msg.text, 4000) && msg.text.trim().length > 0 ? null : 'message-shape';
     if (msg.type === 'command') return nonEmpty(msg.text, 500) && msg.text.trim().startsWith('/') ? null : 'command-shape';
+    if (msg.type === 'image') return validateImageMetaShape(msg);
+    if (msg.type === 'image_chunk') return validateImageChunkShape(msg);
     return 'type';
   }
   switch (msg.type) {
@@ -127,6 +170,8 @@ export function validateTypeShape(msg, direction) {
     case 'proactive': return nonEmpty(msg.text, 4000) && (msg.kind === undefined || ['info', 'progress', 'question'].includes(msg.kind)) && optStr(msg.replyTo, 128) ? null : 'proactive-shape';
     case 'command_result': return nonEmpty(msg.replyTo, 128) && nonEmpty(msg.command, 500) && typeof msg.ok === 'boolean' && typeof msg.text === 'string' && msg.text.length <= 4000 ? null : 'command_result-shape';
     case 'error': return optStr(msg.replyTo, 128) && nonEmpty(msg.code, 64) && nonEmpty(msg.text, 2000) ? null : 'error-shape';
+    case 'image': return validateImageMetaShape(msg);
+    case 'image_chunk': return validateImageChunkShape(msg);
     default: return 'type';
   }
 }

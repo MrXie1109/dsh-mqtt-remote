@@ -15,3 +15,16 @@
 .composer{display:flex;align-items:center;gap:8px;background:#0d192b;border:1px solid var(--line);border-radius:16px;padding:6px;box-shadow:0 8px 24px rgba(0,0,0,.22)}.composer:focus-within{border-color:#3f63a6;box-shadow:0 0 0 3px rgba(91,140,255,.12)}.composer input{flex:1;min-width:0;border:0;outline:0;background:transparent;color:var(--fg);font-size:15px;padding:9px 8px}.composer input::placeholder{color:#657995}.composer .send{width:auto;margin:0;padding:10px 16px;border-radius:12px;font-size:14px;flex-shrink:0}.chat-foot{display:flex;justify-content:space-between;gap:10px;font-size:10px;color:#6d809a;margin-top:7px;padding:0 3px}
 @keyframes in{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
 @media(min-width:700px){.app{padding-top:24px}.messages{max-height:calc(100dvh - 330px)}}
+.composer .attach{flex-shrink:0;margin:0;padding:9px 11px;border-radius:12px;font-size:13px;line-height:1.2;color:#c7d8f5}
+.msg.image{display:flex;flex-direction:column;gap:6px;padding:8px 9px 9px;max-width:88%}
+.msg.image .who{margin:0 0 1px;padding:0 3px}
+.msg.image.incoming{align-self:flex-start;background:#15243b;border:1px solid #263c5d;border-bottom-left-radius:5px}
+.msg.image.outgoing{align-self:flex-end;background:linear-gradient(180deg,#3b6df0,#2c57d0);border-bottom-right-radius:5px;color:#fff}
+.msg.image .img-progress{font-size:12px;color:var(--muted);padding:2px 3px}
+.msg.image.outgoing .img-progress{color:#dbe7ff}
+.msg.image.bad .img-progress{color:var(--bad)}
+.msg.image .image-link{display:block;line-height:0}
+.msg.image .chat-image{display:block;max-width:100%;max-height:min(70dvh,520px);width:auto;height:auto;border-radius:12px;border:1px solid rgba(255,255,255,.12);background:#0a1424}
+.msg.image .image-caption{font-size:13px;line-height:1.55;padding:0 3px;white-space:pre-wrap;word-break:break-word}
+.msg.image .image-actions{display:flex;justify-content:flex-end}
+.msg.image .image-save{font-size:11px;color:#a9c2ff;text-decoration:none;border-bottom:1px dashed #435672}
