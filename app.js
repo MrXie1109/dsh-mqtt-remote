@@ -83,6 +83,10 @@ function setView(name) {
       if (!$('account').value) $('account').value = state.config.account;
       if (!$('brokerUrl').value) $('brokerUrl').value = state.config.brokerUrl;
       $('existingHint').hidden = false;
+      if (state.material) {
+        $('existingHint').textContent = '已保存配置：账号 ' + state.config.account + ' · 频道指纹 ' + state.material.channelId.slice(0, 8)
+          + '。电脑端设置页显示的频道指纹必须与此完全相同；不一致说明两端的账号或密码不一致，请重新输入同一套账号和密码。账号不变时可留空密码沿用现有哈希。';
+      }
       $('connectBtn').textContent = '保存并重新连接';
     } else {
       $('existingHint').hidden = true;
@@ -112,6 +116,8 @@ async function connect() {
     setStatus('密钥派生失败', 'err');
     return;
   }
+  $('accountFooter').textContent = '账号：' + state.config.account + ' · 频道 ' + state.material.channelId.slice(0, 8) + ' · 密码仅以哈希保存';
+  $('targetInfo').textContent = '频道指纹 ' + state.material.channelId.slice(0, 8) + '（需与电脑端设置页一致）';
   const cfg = state.config;
   setStatus('正在连接…', 'warn');
   let client;
@@ -200,7 +206,7 @@ async function handleIncoming(raw) {
     if (state.helloTimer) { clearTimeout(state.helloTimer); state.helloTimer = null; }
     state.authenticated = true;
     setStatus('已认证 · 在线', 'ok');
-    if (msg.sessionId) $('targetInfo').textContent = '会话 ' + String(msg.sessionId).slice(0, 22) + '…';
+    $('targetInfo').textContent = (msg.sessionId ? '会话 ' + String(msg.sessionId).slice(0, 22) + '… · ' : '') + '频道 ' + state.material.channelId.slice(0, 8);
     if (!state.firstAuthNoticeShown) {
       state.firstAuthNoticeShown = true;
       addSystem('已与电脑端完成认证（账号与密码校验通过）');
