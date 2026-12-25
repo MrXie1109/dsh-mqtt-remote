@@ -1,0 +1,14 @@
+{
+  "name": "DSH 远程助手",
+  "short_name": "DSH 远程",
+  "description": "通过端到端加密 MQTT 与电脑端 DeepSeek Harness 会话通信",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#070d18",
+  "theme_color": "#0b1220",
+  "lang": "zh-CN",
+  "icons": [
+    { "src": "./icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}

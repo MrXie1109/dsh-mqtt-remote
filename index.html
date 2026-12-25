@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#0b1220">
+  <meta name="color-scheme" content="dark">
+  <meta name="description" content="DSH 远程助手：通过端到端加密的 MQTT over WebSocket 与电脑端 DeepSeek Harness 会话通信。">
+  <meta name="referrer" content="no-referrer">
+  <title>DSH 远程助手</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="./icon.svg">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <img src="./icon.svg" alt="" width="40" height="40">
+        <div>
+          <h1>DSH 远程助手</h1>
+          <div class="tagline">端到端加密 · MQTT 网页版</div>
+        </div>
+      </div>
+      <div class="top-actions">
+        <button type="button" class="ghost" id="settingsBtn" hidden>设置</button>
+        <button type="button" class="ghost" id="reconnectBtn" hidden>重连</button>
+      </div>
+    </header>
+
+    <main>
+      <section id="setupView" class="view" aria-labelledby="setupTitle">
+        <div class="card intro">
+          <div class="eyebrow">首次配置</div>
+          <h2 id="setupTitle">连接你的电脑端 DSH</h2>
+          <p>填写与电脑端 MQTT 设置页<b>完全相同</b>的 Broker、账号和密码。密码在浏览器内派生哈希后即丢弃，只保存 PBKDF2 哈希；不会发送明文密码。</p>
+        </div>
+
+        <form id="setupForm" class="card form" autocomplete="off" novalidate>
+          <label for="brokerUrl">WebSocket Broker 地址</label>
+          <input id="brokerUrl" name="brokerUrl" type="url" inputmode="url" spellcheck="false" value="wss://broker.emqx.io:8084/mqtt" placeholder="wss://broker.emqx.io:8084/mqtt">
+          <div class="hint">默认公共测试 Broker（TLS）。网页版使用 WebSocket：<code>wss://…:8084/mqtt</code>。请使用可信的私有 Broker 作生产用途。</div>
+
+          <div class="grid2">
+            <div>
+              <label for="account">账号</label>
+              <input id="account" name="account" type="text" autocomplete="username" spellcheck="false" maxlength="64" placeholder="例如 alice.demo">
+            </div>
+            <div>
+              <label for="password">密码</label>
+              <input id="password" name="password" type="password" autocomplete="new-password" maxlength="128" placeholder="至少 16 位强密码">
+            </div>
+          </div>
+          <div class="hint">账号 3–64 位，以字母或数字开头，只能含字母、数字、点、下划线、连字符。密码 16–128 位可打印非空格 ASCII，必须同时含大写、小写、数字、特殊符号。</div>
+          <div id="policyChecks" class="checks" aria-live="polite"></div>
+
+          <label for="password2">确认密码</label>
+          <input id="password2" type="password" autocomplete="new-password" maxlength="128" placeholder="再次输入密码">
+          <div id="existingHint" class="hint" hidden>已保存配置：账号不变时可留空密码与确认密码以沿用现有密码哈希；修改账号必须重新输入密码。</div>
+
+          <button type="submit" class="primary" id="connectBtn">保存并连接</button>
+          <div id="setupMsg" class="notice" role="status" hidden></div>
+          <div class="row-actions">
+            <button type="button" class="ghost" id="clearConfigBtn" hidden>清除本机配置</button>
+            <a class="link" href="#security-note">安全说明</a>
+          </div>
+        </form>
+
+        <div class="card" id="security-note">
+          <h3>这是怎么保护的？</h3>
+          <ul class="bullets">
+            <li>手机与电脑共享同一强密码；两端只保存 PBKDF2-HMAC-SHA256 哈希（600,000 次迭代）。</li>
+            <li>每条 MQTT 消息都使用密码派生的 AES-256-GCM 密钥加密并认证；Topic 由密码派生，不含账号名。</li>
+            <li>错误密码、错误账号、篡改、过期或重放的消息会被电脑端丢弃；手机端同样校验电脑端消息。</li>
+            <li>密码不会写入配置、日志或 IndexedDB；本机只保存账号、Broker 和哈希/盐。请为手机设置锁屏，不要在公用设备上保存。</li>
+            <li>这是纯静态网页：页面代码来自 GitHub Pages。若 Pages/仓库被篡改，页面可能窃取输入；请确保仓库与部署可信。</li>
+          </ul>
+          <p class="micro">协议 v1 · 详见仓库内 <code>docs/PROTOCOL.md</code> 与 <code>docs/SECURITY.zh-CN.md</code>。网页版需电脑端插件也连接可用的公共/私有 Broker。</p>
+        </div>
+      </section>
+
+      <section id="chatView" class="view chat" aria-labelledby="chatTitle" hidden>
+        <div class="statusbar" role="status" aria-live="polite">
+          <span id="statusPill" class="pill">未连接</span>
+          <span id="targetInfo" class="target-info"></span>
+        </div>
+        <div id="messages" class="messages" aria-live="polite" aria-label="消息列表">
+          <div class="empty-state" id="emptyState">
+            <div class="big-icon">⌁</div>
+            <p>连接后，在下方输入消息。<br>普通消息会进入电脑端绑定的 DSH 会话；一轮结束后会自动回传回复与本轮总结。</p>
+            <p class="micro">快捷命令：<code>/status</code>、<code>/help</code>、<code>/compact</code></p>
+          </div>
+        </div>
+        <div class="quickbar" aria-label="快捷命令">
+          <button type="button" data-cmd="/status">/status</button>
+          <button type="button" data-cmd="/help">/help</button>
+          <button type="button" data-cmd="/compact">/compact</button>
+        </div>
+        <form id="composer" class="composer" autocomplete="off">
+          <input id="messageInput" type="text" enterkeyhint="send" placeholder="发消息，或输入 /compact、/status…" autocomplete="off" spellcheck="false" maxlength="4000" aria-label="消息内容">
+          <button type="submit" class="primary send" id="sendBtn">发送</button>
+        </form>
+        <div class="chat-foot">
+          <span id="accountFooter"></span>
+          <span>AES-256-GCM · MQTT QoS 1</span>
+        </div>
+      </section>
+    </main>
+    <noscript><div class="card">需要启用 JavaScript。请使用现代浏览器（Chrome / Safari / Edge / Firefox）。</div></noscript>
+  </div>
+  <script src="./mqtt.min.js"></script>
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
